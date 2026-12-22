@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#2a1b6b"/><stop offset=".55" stop-color="#110b2e"/><stop offset="1" stop-color="#05040b"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="1" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#5a3fd6"/><stop offset=".6" stop-color="#9d7bff"/><stop offset="1" stop-color="#f1ebff"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="dot" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="floor" x="-50%" y="-300%" width="200%" height="700%"><feGaussianBlur stdDeviation="28"/></filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="sq"><rect width="512" height="512" rx="114"/></clipPath>
+  </defs>
+  <g clip-path="url(#sq)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <ellipse cx="256" cy="470" rx="190" ry="34" fill="#8b6cff" opacity=".45" filter="url(#floor)"/>
+  </g>
+  <rect x="1.5" y="1.5" width="509" height="509" rx="113" fill="none" stroke="#a78bfa" stroke-opacity=".28" stroke-width="3"/>
+  <!-- ring: about 85% filled, like the loading intro -->
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#a78bfa" stroke-opacity=".12" stroke-width="16"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="url(#ring)" stroke-width="16" stroke-linecap="round"
+    stroke-dasharray="897 1056" transform="rotate(-90 256 256)" filter="url(#glow)"/>
+  <circle cx="256" cy="256" r="168" fill="none" stroke="none"/>
+  <circle cx="119.9" cy="157.4" r="14" fill="#fff" filter="url(#dot)"/>
+  <text x="261" y="294" text-anchor="middle" font-family="Inter" font-weight="300" font-size="112" letter-spacing="10" fill="#f4f0ff" filter="url(#soft)">MB</text>
+</svg>
