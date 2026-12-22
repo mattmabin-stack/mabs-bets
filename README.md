@@ -6,7 +6,7 @@ Five pretend picks a week, tracked to see how many come in. Paper bets only, no 
 - **Stats row:** weeks played, picks landed, singles and acca profit or loss
 - **Upcoming matches:** tap a price to add it to your bet slip. Tap **More markets** for double chance, goals, both teams to score, win to nil, result and goals, and correct score
 - **Jarvis's read** on every game: a lean, a confidence percentage and the reasons (form, injuries, key players)
-- **Jarvis's Choice:** Claude's five picks for the week, animated out of the match cards. **Copy to my slip** backs them yourself
+- **Jarvis's Choice:** choose how many legs with − / +, tap **Create**, and Jarvis builds the acca from his best-rated picks, pulling each one out of the match cards. **Copy to my slip** backs them yourself
 - **Profit & loss** button: opens the running profit chart in a pop-up
 
 ## Real bookmaker odds

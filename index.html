@@ -145,6 +145,24 @@
   .odds-status{color:var(--muted);font-size:12px;text-align:center;margin:-14px 0 18px}
   .odds-status.ok{color:#9be8c4}
   .sec-title{font-size:11px;font-weight:500;letter-spacing:.4em;text-transform:uppercase;color:#a99be0;text-align:center;margin:34px 0 14px}
+  .jv-setup{text-align:center;padding:10px 0 4px}
+  .jv-q{color:#cfc4ff;font-size:13px;margin-bottom:14px}
+  .stepper{display:flex;align-items:center;justify-content:center;gap:18px}
+  .stepper button{width:44px;height:44px;border-radius:50%;font-size:22px;line-height:1;padding:0;display:grid;place-items:center;
+    border-color:rgba(167,139,250,.35);background:rgba(139,108,255,.08)}
+  .stepper button:disabled{opacity:.3;cursor:default}
+  .st-num{font-size:44px;font-weight:300;min-width:56px;font-variant-numeric:tabular-nums;color:#fff;text-shadow:0 0 22px rgba(157,123,255,.7)}
+  .jv-countlbl{color:var(--muted);font-size:11px;letter-spacing:.25em;text-transform:uppercase;margin:6px 0 16px}
+  .jv-create{width:100%;padding:11px;font-size:14px;letter-spacing:.05em}
+  .jv-loading{display:grid;place-items:center;padding:14px 0 10px;position:relative}
+  .jv-loading[hidden]{display:none}
+  .jv-spin{width:120px;height:120px;filter:drop-shadow(0 0 10px rgba(157,123,255,.7))}
+  .jv-pct{position:absolute;top:58px;font-size:18px;font-weight:300;color:#fff;font-variant-numeric:tabular-nums}
+  .jv-step{margin-top:10px;font-size:10.5px;letter-spacing:.3em;text-transform:uppercase;color:#a99be0}
+  .jv-loading.ping .jv-spin{animation:jvPing .42s ease-out}
+  @keyframes jvPing{0%{transform:scale(1);filter:drop-shadow(0 0 10px rgba(157,123,255,.7))}50%{transform:scale(1.12);filter:drop-shadow(0 0 30px rgba(220,205,255,1))}100%{transform:scale(.6);opacity:0}}
+  .bs-sum em{font-style:normal;color:var(--muted);font-weight:400}
+  #jv-result .btns{display:flex;gap:8px}
   .pl-open{display:flex;justify-content:center;margin:0 0 22px}
   .pl-open button{padding:10px 18px;border-radius:12px;border-color:rgba(167,139,250,.35);box-shadow:0 0 24px -8px rgba(139,108,255,.6)}
   .modal{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:18px}
@@ -365,12 +383,31 @@
     <aside class="jarvis" id="jarvis">
       <div class="jv-head">
         <div><div class="jv-kicker">Claude's picks</div><b>Jarvis's Choice</b></div>
-        <button class="more" id="jvReplay" title="Replay">↻ Replay</button>
+        <button class="more" id="jvReplay" title="Replay" hidden>↻ Replay</button>
       </div>
-      <ol id="jvList"></ol>
-      <div class="bs-sum" id="jvSum"></div>
-      <p class="jv-note" id="jvNote"></p>
-      <button id="jvCopy" style="width:100%">Copy to my slip</button>
+      <div id="jv-setup" class="jv-setup">
+        <div class="jv-q">How many to add to the acca?</div>
+        <div class="stepper">
+          <button id="jvMinus" aria-label="One fewer">−</button>
+          <div class="st-num" id="jvCount">5</div>
+          <button id="jvPlus" aria-label="One more">+</button>
+        </div>
+        <div class="jv-countlbl" id="jvCountLbl">5-fold acca</div>
+        <button class="primary jv-create" id="jvCreate">✦ Create</button>
+      </div>
+      <div id="jv-loading" class="jv-loading" hidden>
+        <svg viewBox="0 0 80 80" class="jv-spin"><defs><linearGradient id="jvG" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#5a3fd6"/><stop offset="1" stop-color="#f1ebff"/></linearGradient></defs>
+          <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(167,139,250,.14)" stroke-width="3"/>
+          <circle id="jvRing" cx="40" cy="40" r="34" fill="none" stroke="url(#jvG)" stroke-width="3.5" stroke-linecap="round" transform="rotate(-90 40 40)"/></svg>
+        <div class="jv-pct" id="jvPct">0%</div>
+        <div class="jv-step" id="jvStep">Scanning matches</div>
+      </div>
+      <div id="jv-result" hidden>
+        <ol id="jvList"></ol>
+        <div class="bs-sum" id="jvSum"></div>
+        <p class="jv-note" id="jvNote"></p>
+        <div class="btns"><button class="primary" id="jvCopy" style="flex:1">Copy to my slip</button><button id="jvAgain">Start again</button></div>
+      </div>
     </aside>
     </div>
   </section>
@@ -437,7 +474,7 @@
         "market": "Match result",
         "sel": "Arsenal",
         "conf": 66,
-        "why": "Top v bottom. Palace have 11 points and Arsenal just beat United. Arsenal haven't kept a clean sheet in 8, so it's a result pick, not a goals one."
+        "why": "Top v bottom. Palace have 12 points and Arsenal just beat United. Arsenal haven't kept a clean sheet in 8, so it's a result pick, not a goals one."
       },
       {
         "home": "Coventry",
@@ -473,7 +510,9 @@
           "Leeds have the 2nd-best defence since April (20 conceded) and won 3-0 v Fulham",
           "Villa missing Tielemans, Kamara, McGinn (knee/ankle injuries)",
           "Opta tip: Leeds win & under 3.5. Too tight to call a winner"
-        ]
+        ],
+        "market": "Total goals",
+        "sel": "Under 3.5"
       },
       "Everton v Sunderland": {
         "lean": "Under 2.5 goals",
@@ -483,7 +522,9 @@
           "Sunderland without joint-top scorers Isidor and Brobbey",
           "Bookies make it Everton 1.85 / Sunderland 4.25, under 2.5 about 1.72",
           "Squawka and Dimers both lean low-scoring (1-0, BTTS no)"
-        ]
+        ],
+        "market": "Total goals",
+        "sel": "Under 2.5"
       },
       "Fulham v Brighton": {
         "lean": "Brighton or draw",
@@ -493,7 +534,9 @@
           "53 goals in all competitions, seven games with 4+ goals",
           "Fulham lost 0-3 at Leeds and 0-2 v Brentford in their last five",
           "Brighton just beat Ipswich 4-0"
-        ]
+        ],
+        "market": "Double chance",
+        "sel": "Brighton or draw"
       },
       "Ipswich v Brentford": {
         "lean": "Brentford or draw",
@@ -503,7 +546,9 @@
           "Brentford won the last 3 meetings, scored in 5 straight league games",
           "Brentford lost 1-4 to Newcastle last time, so a small doubt",
           "Opta tip: Brentford to win at about 1.67"
-        ]
+        ],
+        "market": "Double chance",
+        "sel": "Brentford or draw"
       },
       "Tottenham v Bournemouth": {
         "lean": "Both teams to score",
@@ -513,7 +558,9 @@
           "Bournemouth score more away than expected (1.6 a game)",
           "Models: Spurs about 1.7 expected goals, Bournemouth about 1.3",
           "Too close for a result pick"
-        ]
+        ],
+        "market": "Both teams to score",
+        "sel": "Yes"
       },
       "Hull v Liverpool": {
         "lean": "Over 1.5 goals",
@@ -523,7 +570,9 @@
           "Liverpool missing Gravenberch and Ekitike, Van Dijk a doubt",
           "Isak has 7 league goals; McBurnie 5 for Hull",
           "Bookies: Liverpool 1.56, over 2.5 at 1.57. Liverpool win is shakier than the price suggests"
-        ]
+        ],
+        "market": "Total goals",
+        "sel": "Over 1.5"
       },
       "Newcastle v Man City": {
         "lean": "Over 2.5 goals",
@@ -533,7 +582,9 @@
           "Newcastle without Wissa (suspended); Kovačić about 75% to play for City",
           "Bookies: City 1.78, over 2.5 at 1.50",
           "Newcastle just beat Brentford 4-1 away"
-        ]
+        ],
+        "market": "Total goals",
+        "sel": "Over 2.5"
       },
       "Coventry v Chelsea": {
         "lean": "Both teams to score",
@@ -543,7 +594,9 @@
           "Chelsea conceded 43 away goals in 2026, their most since 1990",
           "Chelsea lost 0-2 at home to Villa on Monday",
           "Coventry have lost 10 of 16 but scored at Bournemouth"
-        ]
+        ],
+        "market": "Both teams to score",
+        "sel": "Yes"
       },
       "Man Utd v Nottm Forest": {
         "lean": "Nottm Forest or draw",
@@ -553,7 +606,9 @@
           "De Ligt out; Ugarte, Casemiro and Šeško all doubts",
           "Forest beat Everton 2-1 last time out",
           "Models split: our feed has United 45%, Onside has United 38%"
-        ]
+        ],
+        "market": "Double chance",
+        "sel": "Nottm Forest or draw"
       },
       "Crystal Palace v Arsenal": {
         "lean": "Arsenal to win",
@@ -563,7 +618,9 @@
           "Arsenal without a clean sheet in 8 games, so goals at both ends possible",
           "Palace drew 2-2 at Sunderland; Osorio involved in a goal in every start",
           "Bookies make Arsenal about 1.43"
-        ]
+        ],
+        "market": "Match result",
+        "sel": "Arsenal"
       }
     }
   },
@@ -998,22 +1055,49 @@ $("oddsRefresh").onclick = () => loadOdds(true);
 
 renderFixtures(); renderSlip();
 
-// ---- Jarvis's Choice: Claude's five picks, pulled out of each match card ----
-// Picks are set by team, market and selection, so they still line up when real odds reload the list.
+// ---- Jarvis's Choice: pick how many legs, then Jarvis builds the acca ----
+// Jarvis's featured picks come first (best confidence first), then his read on every other game.
 const JV = fileData.jarvis || {picks: []};
-let jvLegs = [];
-const norm = s => String(s).toLowerCase().replace(/[^a-z]/g, "");
-function resolveJarvis(){
-  jvLegs = JV.picks.map(pk => {
-    const fi = FIXTURES.findIndex(f => norm(f.home) === norm(pk.home) && norm(f.away) === norm(pk.away));
-    if (fi < 0) return null;
-    const mi = FIXTURES[fi].mk.findIndex(m => m.name === pk.market);
-    if (mi < 0) return null;
-    const si = FIXTURES[fi].mk[mi].sel.findIndex(s => norm(s[0]) === norm(pk.sel));
-    if (si < 0) return null;
-    const leg = legFrom(fi, mi, si);
-    return {...leg, chance: pk.conf != null ? pk.conf : leg.chance, why: pk.why || ""};
-  }).filter(Boolean);
+let jvLegs = [], jvCount = 5, jvState = "setup";
+const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+function jvPool(){
+  const feat = [...JV.picks].sort((a, b) => b.conf - a.conf).map(p => ({...p, featured: true}));
+  const taken = new Set(feat.map(p => norm(p.home + p.away)));
+  const rest = Object.entries(JV.analysis || {}).map(([k, a]) => {
+    const [home, away] = k.split(" v ");
+    return {home, away, market: a.market, sel: a.sel, conf: a.conf, why: (a.notes || []).slice(0, 2).join(". ") + "."};
+  }).filter(p => p.market && !taken.has(norm(p.home + p.away))).sort((a, b) => b.conf - a.conf);
+  return [...feat, ...rest];
+}
+const jvFind = pk => {
+  const fi = FIXTURES.findIndex(f => norm(f.home) === norm(pk.home) && norm(f.away) === norm(pk.away));
+  if (fi < 0) return null;
+  const mi = FIXTURES[fi].mk.findIndex(m => m.name === pk.market); if (mi < 0) return null;
+  const si = FIXTURES[fi].mk[mi].sel.findIndex(s => norm(s[0]) === norm(pk.sel)); if (si < 0) return null;
+  return [fi, mi, si];
+};
+function resolveJarvis(n){
+  const out = [];
+  for (const pk of jvPool()){
+    if (out.length >= n) break;
+    const f = jvFind(pk); if (!f) continue;
+    const leg = legFrom(...f);
+    out.push({...leg, chance: pk.conf != null ? pk.conf : leg.chance, why: pk.why || ""});
+  }
+  jvLegs = out;
+}
+const jvMax = () => Math.max(1, jvPool().filter(jvFind).length);
+
+function jvShow(state){
+  jvState = state;
+  ["setup", "loading", "result"].forEach(s => $("jv-" + s).hidden = s !== state);
+  $("jvReplay").hidden = state !== "result";
+}
+function jvSetCount(n){
+  jvCount = Math.min(jvMax(), Math.max(1, n));
+  $("jvCount").textContent = jvCount;
+  $("jvMinus").disabled = jvCount <= 1; $("jvPlus").disabled = jvCount >= jvMax();
+  $("jvCountLbl").textContent = jvCount === 1 ? "single" : `${jvCount}-fold acca`;
 }
 function renderJarvis(){
   const stake = Number(data.stake) || 10;
@@ -1023,12 +1107,16 @@ function renderJarvis(){
     <span class="o">${l.odds.toFixed(2)}<small>${l.chance}%</small></span></li>`).join("")
     : `<li class="in empty">Jarvis hasn't picked from these matches yet.</li>`;
   const odds = jvLegs.reduce((p, l) => p * l.odds, 1), ch = jvLegs.reduce((p, l) => p * l.chance / 100, 1);
-  $("jvSum").innerHTML = jvLegs.length ? `<div><span>${jvLegs.length}-fold acca</span><b>${odds.toFixed(2)}</b></div>
+  $("jvSum").innerHTML = jvLegs.length ? `<div><span>${jvLegs.length > 1 ? jvLegs.length + "-fold acca" : "Single"}</span><b>${odds.toFixed(2)}</b></div>
     <div><span>£${stake} returns</span><b class="pos">${money(stake * odds)}</b></div>
-    <div><span>Rough chance</span><b>${Math.round(ch * 100)}%</b></div>` : "";
+    <div><span>Rough chance</span><b>${Math.round(ch * 100)}%${ch > 0 ? ` <em>(1 in ${Math.max(1, Math.round(1 / ch))})</em>` : ""}</b></div>` : "";
   $("jvNote").textContent = [JV.week, JV.note].filter(Boolean).join(" · ");
 }
-function refreshJarvis(){ resolveJarvis(); renderJarvis(); document.querySelectorAll("#jvList li").forEach(li => li.classList.add("in")); }
+// called when real odds reload the match list
+function refreshJarvis(){
+  jvSetCount(jvCount);
+  if (jvState === "result"){ resolveJarvis(jvCount); renderJarvis(); document.querySelectorAll("#jvList li").forEach(li => li.classList.add("in")); }
+}
 
 let jvRunning = false;
 async function playJarvis(){
@@ -1066,19 +1154,45 @@ async function playJarvis(){
   jvRunning = false;
 }
 
-resolveJarvis(); renderJarvis();
+// Create: loading ring with Jarvis "thinking", a ping, then the picks fly in
+async function jvCreate(){
+  if (jvRunning) return;
+  resolveJarvis(jvCount);
+  jvShow("loading");
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const steps = [`Scanning ${FIXTURES.length} matches`, "Checking form", "Weighing injuries", "Comparing the odds", `Locking in ${jvCount} pick${jvCount > 1 ? "s" : ""}`];
+  const ring = $("jvRing"), C = 2 * Math.PI * 34, D = reduce ? 200 : 2400, t0 = performance.now();
+  ring.style.strokeDasharray = C;
+  await new Promise(done => {
+    let last = -1;
+    (function tick(now){
+      const x = Math.min(1, Math.max(0, (now - t0) / D)), v = 1 - Math.pow(1 - x, 2);
+      ring.style.strokeDashoffset = C * (1 - v);
+      $("jvPct").textContent = Math.round(v * 100) + "%";
+      const s = Math.min(steps.length - 1, Math.floor(x * steps.length));
+      if (s !== last){ last = s; $("jvStep").textContent = steps[s]; }
+      x < 1 ? requestAnimationFrame(tick) : done();
+    })(t0);
+  });
+  $("jv-loading").classList.add("ping");
+  await new Promise(r => setTimeout(r, reduce ? 0 : 420));
+  $("jv-loading").classList.remove("ping");
+  renderJarvis(); jvShow("result");
+  playJarvis();
+}
+
+$("jvMinus").onclick = () => jvSetCount(jvCount - 1);
+$("jvPlus").onclick = () => jvSetCount(jvCount + 1);
+$("jvCreate").onclick = jvCreate;
 $("jvReplay").onclick = playJarvis;
+$("jvAgain").onclick = () => { if (!jvRunning) jvShow("setup"); };
 $("jvCopy").onclick = () => {
   if (!jvLegs.length) return;
   slip = jvLegs.map(({fi, why, ...l}) => ({...l}));
   $("slipTitle").value = $("slipTitle").value || `Jarvis's Choice – ${JV.week || "this week"}`;
   renderFixtures(); renderSlip();
 };
-// play once when the panel first comes into view
-try {
-  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)){ io.disconnect(); setTimeout(playJarvis, document.getElementById("intro") ? 3800 : 300); } }, {threshold: .4});
-  io.observe($("jarvis"));
-} catch(e){ playJarvis(); }
+jvSetCount(5); jvShow("setup");
 loadOdds(false);
 
 
