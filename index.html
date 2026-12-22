@@ -163,6 +163,26 @@
   @keyframes jvPing{0%{transform:scale(1);filter:drop-shadow(0 0 10px rgba(157,123,255,.7))}50%{transform:scale(1.12);filter:drop-shadow(0 0 30px rgba(220,205,255,1))}100%{transform:scale(.6);opacity:0}}
   .bs-sum em{font-style:normal;color:var(--muted);font-weight:400}
   #jv-result .btns{display:flex;gap:8px}
+  .acc .week-head{cursor:pointer;border-bottom-color:transparent;transition:background .2s}
+  .acc .week-head:hover{background:rgba(139,108,255,.06)}
+  .acc.open .week-head{border-bottom-color:var(--line)}
+  .chev{color:#a99be0;transition:transform .25s;font-size:13px}
+  .acc.open .chev{transform:rotate(180deg)}
+  .acc-sum{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+  .week{margin-bottom:12px}
+  .week-body{animation:accIn .25s ease-out}
+  @keyframes accIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .slips .sec-title:first-child{margin-top:8px}
+  .slips-empty{color:var(--muted);font-size:13px;text-align:center;border:1px dashed var(--line);border-radius:14px;padding:16px;margin:0 0 12px}
+  .week.current{border-color:rgba(94,230,168,.55)!important;
+    background:linear-gradient(155deg,rgba(94,230,168,.10),rgba(255,255,255,.015) 45%,rgba(94,230,168,.05))!important;
+    box-shadow:0 0 0 1px rgba(94,230,168,.12) inset,0 0 44px -10px rgba(94,230,168,.55)!important}
+  .week.current .week-head{border-bottom-color:rgba(94,230,168,.25)}
+  .week.current td,.week.current th{border-color:rgba(94,230,168,.12)}
+  .live-tag{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;
+    color:#5ee6a8;background:rgba(94,230,168,.12);border:1px solid rgba(94,230,168,.4);border-radius:999px;padding:3px 9px 3px 8px;margin-right:10px;vertical-align:middle}
+  .live-tag::before{content:"";width:7px;height:7px;border-radius:50%;background:#5ee6a8;box-shadow:0 0 8px #5ee6a8;animation:livePulse 1.4s ease-in-out infinite}
+  @keyframes livePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
   .pl-open{display:flex;justify-content:center;margin:0 0 22px}
   .pl-open button{padding:10px 18px;border-radius:12px;border-color:rgba(167,139,250,.35);box-shadow:0 0 24px -8px rgba(139,108,255,.6)}
   .modal{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:18px}
@@ -427,7 +447,12 @@
     <div id="chart"></div>
   </section>
   </div>
-  <section id="weeks"></section>
+  <section class="slips">
+    <h2 class="sec-title">Current bet</h2>
+    <div id="currentWeeks"></div>
+    <h2 class="sec-title">Previous betting slips</h2>
+    <div id="weeks"></div>
+  </section>
   <h2 class="sec-title">Season so far</h2>
   <section class="stats" id="stats"></section>
   <div class="pl-open"><button id="plBtn">📈 Profit &amp; loss</button></div>
@@ -647,6 +672,7 @@ const KEY = "mabs-bets-v2";
 const fileData = JSON.parse(document.getElementById("data").textContent);
 let data = load();
 let editing = false;
+let openWeek = null; // which previous slip is expanded (one at a time)
 
 function load(){
   try { const s = localStorage.getItem(KEY); if (s) return JSON.parse(s); } catch(e){}
@@ -682,30 +708,36 @@ function render(){
   document.getElementById("editBtn").textContent = editing ? "Done" : "Edit";
 
   let tStaked=0,tRet=0,tSettled=0,tHits=0,accW=0,accL=0,accStaked=0,accRet=0;
-  const weeksEl = document.getElementById("weeks");
-  weeksEl.innerHTML = "";
+  const weeksEl = document.getElementById("weeks"), curEl = document.getElementById("currentWeeks");
+  weeksEl.innerHTML = ""; curEl.innerHTML = "";
 
   data.weeks.forEach((w,wi)=>{
     const c = weekCalc(w, stake);
     tStaked+=c.staked; tRet+=c.ret; tSettled+=c.settled; tHits+=c.hits;
     if (c.acca.status!=="pending"){ accStaked+=stake; accRet+=c.acca.ret; c.acca.status==="won"?accW++:accL++; }
 
+    // a slip with any pick still to play is a current bet; fully settled slips go in the accordion
+    const isCurrent = w.legs.some(l => l.result === "pending");
+    const isOpen = editing || isCurrent || openWeek === wi;
     const el = document.createElement("article");
-    el.className="week";
+    el.className = "week" + (isCurrent ? " current" : " acc") + (isOpen ? " open" : "");
     const badge = `<span class="badge b-${c.acca.status}">Acca ${c.acca.status}</span>`;
     el.innerHTML = `
-      <div class="week-head">
+      <div class="week-head"${isCurrent ? "" : ` data-acc="${wi}" role="button" aria-expanded="${isOpen}"`}>
         <div>
-          <h2 class="view-only">${esc(w.title)}</h2>
+          <h2 class="view-only">${isCurrent ? '<span class="live-tag">Live</span>' : ""}${esc(w.title)}</h2>
           <div class="when view-only">${esc(w.dates||"")}</div>
           <div class="edit-only" style="display:none">
             <input data-w="${wi}" data-f="title" value="${attr(w.title)}" style="margin-bottom:4px">
             <input data-w="${wi}" data-f="dates" value="${attr(w.dates||"")}">
           </div>
         </div>
-        <div style="display:flex;gap:8px;align-items:center">${badge}
-          <button class="edit-only del" data-delweek="${wi}" title="Delete week">✕</button></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          ${isCurrent ? "" : `<span class="acc-sum view-only">${c.hits}/${c.settled} landed</span>`}${badge}
+          <button class="edit-only del" data-delweek="${wi}" title="Delete week">✕</button>
+          ${isCurrent ? "" : `<span class="chev view-only" aria-hidden="true">▾</span>`}</div>
       </div>
+      <div class="week-body"${isOpen ? "" : " hidden"}>
       <table>
         <thead><tr><th>Match / pick</th><th class="num hide-sm">Chance</th><th class="num">Odds</th><th>Result</th></tr></thead>
         <tbody>${w.legs.map((l,li)=>`
@@ -735,9 +767,12 @@ function render(){
         <span>Singles <b class="${c.ret-c.staked>=0?"pos":"neg"}">${c.settled? money(c.ret-c.staked) : "–"}</b></span>
         <span>Acca odds <b>${c.accaOdds? c.accaOdds.toFixed(2) : "TBC"}</b></span>
         <span>Acca ${c.acca.status==="pending"?"would return":"returned"} <b>${c.acca.ret==null? "TBC" : money(c.acca.ret)}</b></span>
+      </div>
       </div>`;
-    weeksEl.appendChild(el);
+    (isCurrent ? curEl : weeksEl).appendChild(el);
   });
+  if (!curEl.children.length) curEl.innerHTML = `<p class="slips-empty">No current bet. Build a slip above and tap Save slip.</p>`;
+  if (!weeksEl.children.length) weeksEl.innerHTML = `<p class="slips-empty">Settled slips will appear here.</p>`;
 
   const singlesPL = tRet - tStaked, accaPL = accRet - accStaked;
   document.getElementById("stats").innerHTML = `
@@ -798,6 +833,8 @@ const attr = esc;
 
 document.addEventListener("click", e=>{
   const t = e.target;
+  const acc = t.closest("[data-acc]");
+  if (acc && !editing && !t.closest("button,input")){ const i = +acc.dataset.acc; openWeek = openWeek === i ? null : i; render(); return; }
   if (t.matches("[data-cycle]")){
     const l = data.weeks[t.dataset.w].legs[t.dataset.l];
     l.result = RESULTS[(RESULTS.indexOf(l.result)+1)%RESULTS.length];
