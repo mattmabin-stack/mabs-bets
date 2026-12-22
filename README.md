@@ -1,4 +1,4 @@
-# Mabs Bets
+# Mabbets
 
 Five pretend picks a week, tracked to see how many come in. Paper bets only, no real money.
 
@@ -19,7 +19,7 @@ Prices are cached for 6 hours to save credits.
 
 ## Install it as a desktop app
 Once it's live on GitHub Pages, open it in Chrome or Edge and click the install icon at the right of the address bar
-(or menu → Install Mabs Bets). It opens in its own window with the Mabs Bets icon. On iPhone: Share → Add to Home Screen.
+(or menu → Install Mabbets). It opens in its own window with the Mabbets icon. On iPhone: Share → Add to Home Screen.
 
 ## Files
 - `index.html`: the whole site

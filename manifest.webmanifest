@@ -1,6 +1,6 @@
 {
-  "name": "Mabs Bets",
-  "short_name": "Mabs Bets",
+  "name": "Mabbets",
+  "short_name": "Mabbets",
   "description": "Weekly bet tracker. Five picks a week, pretend money.",
   "start_url": "./",
   "scope": "./",
