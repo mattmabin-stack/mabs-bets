@@ -186,6 +186,7 @@
   .live-status{text-align:center;color:var(--muted);font-size:11.5px;margin:-6px 0 12px}
   .lp-btn{background:none!important;border:0!important;padding:0!important;min-width:0!important;text-transform:none!important}
   .lp{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;font-weight:700;padding:4px 10px;border-radius:8px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+  .lp-min{font-style:normal;font-weight:500;opacity:.8;margin-right:2px}
   .lp-ko{color:#cfc4ff;background:rgba(139,108,255,.1);border:1px solid rgba(139,108,255,.3);font-weight:600}
   .lp-up,.lp-won{color:#5ee6a8;background:rgba(94,230,168,.13);border:1px solid rgba(94,230,168,.45)}
   .lp-down,.lp-lost{color:#ff6b8a;background:rgba(255,107,138,.12);border:1px solid rgba(255,107,138,.4)}
@@ -1248,8 +1249,7 @@ loadOdds(false);
 
 // ---- Live results for the current bet (The Odds API /scores, same key as Live odds) ----
 // Not started: shows kick-off time. In play: live score + winning/losing. Full time: settles the pick itself.
-// Credits: 1 per live check (every 2 minutes, only while a pick is in play and the page is open),
-// 2 when it looks back for finished games.
+// Scores come from a free public feed (checked every minute while a pick is in play); your Odds API key is only a backup.
 const SCORES_CACHE = "mabs-bets-scores-cache";
 var LIVE = {}, liveTimer = null, liveBusy = false;
 function lkey(h, a){ return norm(h) + "|" + norm(a); }
@@ -1299,7 +1299,7 @@ function liveFor(l){
   if (ev.done) return {state: j.ok ? "won" : "lost", score, final: true};
   if (j.dead) return {state: "lost", score, early: true};
   if (j.locked) return {state: "won", score, early: true};
-  return {state: j.ok ? "up" : "down", score};
+  return {state: j.ok ? "up" : "down", score, clock: ev.clock};
 }
 
 // Pill shown in place of "pending" on the current bet
@@ -1312,7 +1312,7 @@ function livePill(l){
   const ov = s.state === "down" && String(l.pick).toLowerCase().match(/over\s*(\d+(?:\.\d+)?)|(\d+)\+\s*goals/);
   if (ov){ const line = ov[1] ? +ov[1] : +ov[2] - .5, [g1, g2] = s.score.split("-").map(Number), need = Math.floor(line) + 1 - (g1 + g2);
     if (need > 0 && !/win/.test(String(l.pick).toLowerCase())) word = `Needs ${need} more`; }
-  return `<span class="lp lp-${s.state}">${s.final || s.state === "ft" ? "" : '<i class="lp-dot"></i>'}${esc(s.score)} · ${word}</span>`;
+  return `<span class="lp lp-${s.state}">${s.final || s.state === "ft" ? "" : '<i class="lp-dot"></i>'}${s.clock ? `<em class="lp-min">${esc(s.clock)}</em>` : ""}${esc(s.score)} · ${word}</span>`;
 }
 
 function applyScores(events, when){
@@ -1321,7 +1321,7 @@ function applyScores(events, when){
     const H = short(e.home_team), A = short(e.away_team);
     const sc = e.scores ? Object.fromEntries(e.scores.map(s => [s.name, parseInt(s.score, 10) || 0])) : null;
     const d = new Date(e.commence_time);
-    LIVE[lkey(H, A)] = {scores: !!sc, hg: sc ? sc[e.home_team] || 0 : 0, ag: sc ? sc[e.away_team] || 0 : 0, done: !!e.completed,
+    LIVE[lkey(H, A)] = {clock: e.clock || "", scores: !!sc, hg: sc ? sc[e.home_team] || 0 : 0, ag: sc ? sc[e.away_team] || 0 : 0, done: !!e.completed,
       ko: d.toLocaleDateString("en-GB", {weekday: "short"}) + " " + d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"})};
   });
   // settle finished picks automatically (only ones still pending, so your own edits are never overwritten)
@@ -1344,31 +1344,50 @@ function anyStartedNotLoaded(){ // a game that should have kicked off but we hav
   return currentLegs().some(l => { const s = liveFor(l); return !s || s.state === "ko"; });
 }
 
+// Free scores feed first (no key, no credits); The Odds API with your key as a backup.
+const ymd = d => d.toISOString().slice(0, 10).replace(/-/g, "");
+async function fetchFreeScores(){
+  const now = Date.now(), from = new Date(now - 3 * 864e5), to = new Date(now + 4 * 864e5);
+  const r = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=${ymd(from)}-${ymd(to)}&limit=200`);
+  if (!r.ok) throw new Error("free feed " + r.status);
+  const j = await r.json();
+  return (j.events || []).map(ev => {
+    const c = ev.competitions && ev.competitions[0]; if (!c) return null;
+    const home = c.competitors.find(x => x.homeAway === "home"), away = c.competitors.find(x => x.homeAway === "away");
+    const st = (ev.status || c.status || {}).type || {}, state = st.state; // pre | in | post
+    const started = state === "in" || state === "post";
+    return {home_team: home.team.displayName, away_team: away.team.displayName, commence_time: ev.date,
+      completed: !!st.completed || state === "post",
+      scores: started ? [{name: home.team.displayName, score: home.score}, {name: away.team.displayName, score: away.score}] : null,
+      clock: state === "in" ? ((ev.status || {}).displayClock || st.shortDetail || "") : ""};
+  }).filter(Boolean);
+}
+async function fetchKeyScores(lookBack){
+  const key = lget(ODDS_KEY); if (!key) throw new Error("no key");
+  const r = await fetch(`https://api.the-odds-api.com/v4/sports/soccer_epl/scores/?apiKey=${encodeURIComponent(key)}${lookBack ? "&daysFrom=3" : ""}`);
+  if (!r.ok) throw new Error("key feed " + r.status);
+  return r.json();
+}
 async function loadScores(lookBack){
-  const key = lget(ODDS_KEY);
   const st = $("liveStatus");
-  if (!key){ if (st) st.textContent = "Add your Odds API key (Live odds, at the top) to see live results here."; return; }
   if (!currentLegs().length || liveBusy) return;
   liveBusy = true;
   try {
-    const url = `https://api.the-odds-api.com/v4/sports/soccer_epl/scores/?apiKey=${encodeURIComponent(key)}${lookBack ? "&daysFrom=3" : ""}`;
-    const r = await fetch(url);
-    if (!r.ok){ if (st) st.textContent = r.status === 401 ? "Your API key wasn't accepted for live scores." : `Couldn't load live scores (error ${r.status}).`; return; }
-    const events = await r.json();
-    // without daysFrom, finished games drop out, so if a game we were following vanished, look back once
-    const had = Object.keys(LIVE).filter(k => LIVE[k].scores && !LIVE[k].done);
-    const now = new Set(events.map(e => lkey(short(e.home_team), short(e.away_team))));
+    let events;
+    try { events = await fetchFreeScores(); }
+    catch(e){
+      try { events = await fetchKeyScores(true); }
+      catch(e2){ if (st) st.textContent = lget(ODDS_KEY) ? "Couldn't load live scores right now. Will try again shortly." : "Couldn't load live scores. Adding your Odds API key (Live odds, at the top) gives a backup feed."; liveTimer = setTimeout(() => loadScores(true), 5 * 60e3); return; }
+    }
     lset(SCORES_CACHE, JSON.stringify({when: Date.now(), events}));
     applyScores(events, Date.now());
-    if (!lookBack && had.some(k => !now.has(k))){ liveBusy = false; return loadScores(true); }
-  } catch(e){ if (st) st.textContent = "Couldn't reach the live scores service."; }
-  finally { liveBusy = false; }
+  } finally { liveBusy = false; }
 }
 function scheduleLive(){
   clearTimeout(liveTimer);
   if (!currentLegs().length || document.hidden) return;
   // every 2 minutes while a pick is in play; otherwise check again around the next kick-off
-  if (anyInPlay()) liveTimer = setTimeout(() => loadScores(false), 120e3);
+  if (anyInPlay()) liveTimer = setTimeout(() => loadScores(false), 60e3);
   else if (anyStartedNotLoaded()) liveTimer = setTimeout(() => loadScores(false), 10 * 60e3);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadScores(false); else clearTimeout(liveTimer); });

@@ -1,6 +1,6 @@
 // Mabbets service worker: lets the site install as an app and open offline.
 // Pages load fresh from the network when online; the cached copy is the fallback.
-const CACHE = "mabs-bets-v3";
+const CACHE = "mabs-bets-v4";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/favicon-32.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
