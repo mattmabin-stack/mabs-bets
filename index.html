@@ -471,7 +471,7 @@
 
   <footer>Stake: £<span id="stakeLbl"></span> per single and per acca. Paper bets only, no real money.<br>
   18+. Need to talk? National Gambling Helpline: 0808 8020 133.
-  <div class="ver">Version 26 Dec · live scores</div>
+  <div class="ver">Version 26 Dec · live scores · key built in</div>
   <div class="motto">Pick five. See if they land.</div></footer>
 </div>
 
@@ -1039,7 +1039,9 @@ const NAMES = {"Manchester City":"Man City","Manchester United":"Man Utd","Notti
   "Sunderland AFC":"Sunderland","Everton FC":"Everton","Chelsea FC":"Chelsea","Arsenal FC":"Arsenal","Liverpool FC":"Liverpool",
   "Fulham FC":"Fulham","Brentford FC":"Brentford","Crystal Palace FC":"Crystal Palace","Aston Villa FC":"Aston Villa"};
 const short = n => NAMES[n] || n.replace(/\s+(FC|AFC)$/, "");
-const lget = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
+// Built-in Odds API key (added at Matt's request). A key saved under Live odds on a device takes priority.
+const DEFAULT_ODDS_KEY = "51ac8d9eb061fdc9aff78b119a76df1c";
+const lget = k => { let v = null; try { v = localStorage.getItem(k); } catch(e){} return k === ODDS_KEY ? (v || DEFAULT_ODDS_KEY) : v; };
 const lset = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch(e){} };
 
 function fixturesFromApi(events){

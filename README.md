@@ -13,7 +13,7 @@ Five pretend picks a week, tracked to see how many come in. Paper bets only, no 
 1. Get a free key at https://the-odds-api.com (500 credits a month; each refresh costs 2)
 2. On the page, tap **● Live odds**, paste the key and tap **Save**
 
-Your key is saved only in that browser. It is never written into the page or uploaded to GitHub.
+A key is now built into the page (DEFAULT_ODDS_KEY in index.html), so it works on every device. Because this repo is public, anyone can see it: if credits start vanishing, make a new key on the-odds-api.com and swap it in. A key saved under Live odds on a device takes priority.
 Match result and over/under 2.5 use the best real UK price (green dot); other markets are estimates worked out from those prices.
 Prices are cached for 6 hours to save credits.
 
