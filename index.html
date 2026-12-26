@@ -183,6 +183,8 @@
     color:#5ee6a8;background:rgba(94,230,168,.12);border:1px solid rgba(94,230,168,.4);border-radius:999px;padding:3px 9px 3px 8px;margin-right:10px;vertical-align:middle}
   .live-tag::before{content:"";width:7px;height:7px;border-radius:50%;background:#5ee6a8;box-shadow:0 0 8px #5ee6a8;animation:livePulse 1.4s ease-in-out infinite}
   @keyframes livePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+  .ver{margin-top:10px;font-size:10.5px;color:#5d5880}
+  .live-status #liveRefresh{margin-left:6px;font-size:11px;padding:3px 9px}
   .live-status{text-align:center;color:var(--muted);font-size:11.5px;margin:-6px 0 12px}
   .lp-btn{background:none!important;border:0!important;padding:0!important;min-width:0!important;text-transform:none!important}
   .lp{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;font-weight:700;padding:4px 10px;border-radius:8px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
@@ -458,7 +460,7 @@
   </div>
   <section class="slips">
     <h2 class="sec-title">Current bet</h2>
-    <div class="live-status" id="liveStatus"></div>
+    <div class="live-status"><span id="liveStatus">Checking live scores…</span> <button class="more" id="liveRefresh">↻ Refresh scores</button></div>
     <div id="currentWeeks"></div>
     <h2 class="sec-title">Previous betting slips</h2>
     <div id="weeks"></div>
@@ -469,6 +471,7 @@
 
   <footer>Stake: £<span id="stakeLbl"></span> per single and per acca. Paper bets only, no real money.<br>
   18+. Need to talk? National Gambling Helpline: 0808 8020 133.
+  <div class="ver">Version 26 Dec · live scores</div>
   <div class="motto">Pick five. See if they land.</div></footer>
 </div>
 
@@ -1334,7 +1337,8 @@ function applyScores(events, when){
   if (changed) save();
   render();
   const st = $("liveStatus");
-  if (st) st.textContent = `Scores updated ${new Date(when).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"})}`;
+  const n = currentLegs().filter(l => liveFor(l)).length, tot = currentLegs().length;
+  if (st) st.textContent = `Scores updated ${new Date(when).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"})}` + (tot ? ` · ${n} of ${tot} open picks matched` : "");
   scheduleLive();
 }
 
@@ -1374,10 +1378,11 @@ async function loadScores(lookBack){
   liveBusy = true;
   try {
     let events;
+    let why = "";
     try { events = await fetchFreeScores(); }
-    catch(e){
+    catch(e){ why = String(e && e.message || e);
       try { events = await fetchKeyScores(true); }
-      catch(e2){ if (st) st.textContent = lget(ODDS_KEY) ? "Couldn't load live scores right now. Will try again shortly." : "Couldn't load live scores. Adding your Odds API key (Live odds, at the top) gives a backup feed."; liveTimer = setTimeout(() => loadScores(true), 5 * 60e3); return; }
+      catch(e2){ if (st) st.textContent = lget(ODDS_KEY) ? "Couldn't load live scores right now. Will try again shortly." : `Couldn't load live scores (${why}). Adding your Odds API key (Live odds, at the top) gives a backup feed.`; liveTimer = setTimeout(() => loadScores(true), 5 * 60e3); return; }
     }
     lset(SCORES_CACHE, JSON.stringify({when: Date.now(), events}));
     applyScores(events, Date.now());
@@ -1391,6 +1396,7 @@ function scheduleLive(){
   else if (anyStartedNotLoaded()) liveTimer = setTimeout(() => loadScores(false), 10 * 60e3);
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadScores(false); else clearTimeout(liveTimer); });
+document.getElementById("liveRefresh").onclick = () => { $("liveStatus").textContent = "Checking live scores…"; loadScores(true); };
 (function initLive(){
   const c = JSON.parse(lget(SCORES_CACHE) || "null");
   if (c && Date.now() - c.when < 100e3) applyScores(c.events, c.when);
