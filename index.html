@@ -183,6 +183,14 @@
     color:#5ee6a8;background:rgba(94,230,168,.12);border:1px solid rgba(94,230,168,.4);border-radius:999px;padding:3px 9px 3px 8px;margin-right:10px;vertical-align:middle}
   .live-tag::before{content:"";width:7px;height:7px;border-radius:50%;background:#5ee6a8;box-shadow:0 0 8px #5ee6a8;animation:livePulse 1.4s ease-in-out infinite}
   @keyframes livePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+  .live-status{text-align:center;color:var(--muted);font-size:11.5px;margin:-6px 0 12px}
+  .lp-btn{background:none!important;border:0!important;padding:0!important;min-width:0!important;text-transform:none!important}
+  .lp{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;font-weight:700;padding:4px 10px;border-radius:8px;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+  .lp-ko{color:#cfc4ff;background:rgba(139,108,255,.1);border:1px solid rgba(139,108,255,.3);font-weight:600}
+  .lp-up,.lp-won{color:#5ee6a8;background:rgba(94,230,168,.13);border:1px solid rgba(94,230,168,.45)}
+  .lp-down,.lp-lost{color:#ff6b8a;background:rgba(255,107,138,.12);border:1px solid rgba(255,107,138,.4)}
+  .lp-live,.lp-ft{color:#e4dbff;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+  .lp-dot{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor;animation:livePulse 1.4s ease-in-out infinite}
   .pl-open{display:flex;justify-content:center;margin:0 0 22px}
   .pl-open button{padding:10px 18px;border-radius:12px;border-color:rgba(167,139,250,.35);box-shadow:0 0 24px -8px rgba(139,108,255,.6)}
   .modal{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:18px}
@@ -449,6 +457,7 @@
   </div>
   <section class="slips">
     <h2 class="sec-title">Current bet</h2>
+    <div class="live-status" id="liveStatus"></div>
     <div id="currentWeeks"></div>
     <h2 class="sec-title">Previous betting slips</h2>
     <div id="weeks"></div>
@@ -758,7 +767,9 @@ function render(){
               <span class="view-only">${l.odds?Number(l.odds).toFixed(2):"TBC"}</span>
               <input class="sm edit-only" data-w="${wi}" data-l="${li}" data-f="odds" value="${attr(l.odds??"")}" placeholder="1.50">
             </td>
-            <td><button class="res r-${l.result}" data-w="${wi}" data-l="${li}" data-cycle title="Tap to change">${l.result}</button></td>
+            <td>${(() => { const lp = isCurrent && typeof livePill === "function" ? livePill(l) : "";
+              return lp ? `<button class="res lp-btn" data-w="${wi}" data-l="${li}" data-cycle title="Live result. Tap to set it yourself">${lp}</button>`
+                : `<button class="res r-${l.result}" data-w="${wi}" data-l="${li}" data-cycle title="Tap to change">${l.result}</button>`; })()}</td>
           </tr>`).join("")}
         </tbody>
       </table>
@@ -1234,6 +1245,138 @@ $("jvCopy").onclick = () => {
 jvSetCount(5); jvShow("setup");
 loadOdds(false);
 
+
+// ---- Live results for the current bet (The Odds API /scores, same key as Live odds) ----
+// Not started: shows kick-off time. In play: live score + winning/losing. Full time: settles the pick itself.
+// Credits: 1 per live check (every 2 minutes, only while a pick is in play and the page is open),
+// 2 when it looks back for finished games.
+const SCORES_CACHE = "mabs-bets-scores-cache";
+var LIVE = {}, liveTimer = null, liveBusy = false;
+function lkey(h, a){ return norm(h) + "|" + norm(a); }
+
+// Work out how a pick stands from the score. locked = can't change any more.
+function judge(pick, H, A, hg, ag){
+  const p = pick.toLowerCase(), h = H.toLowerCase(), a = A.toLowerCase(), t = hg + ag;
+  const side = s => s.includes(h) ? "h" : s.includes(a) ? "a" : null;
+  const wins = s => s === "h" ? hg > ag : s === "a" ? ag > hg : false;
+  let m;
+  if ((m = p.match(/correct score (\d+)\s*-\s*(\d+)/)))
+    return {ok: hg === +m[1] && ag === +m[2], dead: hg > +m[1] || ag > +m[2]};
+  // goals line, e.g. "over 2.5 goals", "under 3.5", "3+ goals"
+  let goals = null;
+  if ((m = p.match(/(over|under)\s*(\d+(?:\.\d+)?)/))) goals = {dir: m[1], line: +m[2]};
+  else if ((m = p.match(/(\d+)\+\s*goals/))) goals = {dir: "over", line: +m[1] - .5};
+  const gOK = !goals ? null : goals.dir === "over" ? t > goals.line : t < goals.line;
+  const gLocked = !goals ? false : goals.dir === "over" ? t > goals.line : t > goals.line; // over: landed; under: already busted
+  if (p.includes("both teams to score")){
+    const yes = !/–\s*no|-\s*no|\bno\b/.test(p.split("score")[1] || "");
+    const both = hg > 0 && ag > 0;
+    return yes ? {ok: both, locked: both} : {ok: !both, dead: both};
+  }
+  if (p.includes("to nil")){ const s = side(p); const conc = s === "h" ? ag : hg; return {ok: wins(s) && conc === 0, dead: conc > 0}; }
+  if (/\bor draw\b/.test(p)){ const s = side(p); return {ok: wins(s) || hg === ag}; }
+  if (p.includes(" or ") && side(p.split(" or ")[0]) && side(p.split(" or ")[1])) return {ok: hg !== ag};
+  if (p.trim() === "draw") return {ok: hg === ag};
+  const s = side(p);
+  if (s && /win/.test(p)){
+    if (goals) return {ok: wins(s) && gOK, dead: goals.dir === "under" && gLocked};
+    return {ok: wins(s)};
+  }
+  if (goals) return goals.dir === "over" ? {ok: gOK, locked: gLocked} : {ok: gOK, dead: gLocked};
+  return null; // couldn't read this pick
+}
+
+function liveFor(l){
+  if (!Object.keys(LIVE).length) return null;
+  const [H, A] = String(l.match).split(/\s+v\s+/i);
+  if (!H || !A) return null;
+  const ev = LIVE[lkey(H, A)];
+  if (!ev) return null;
+  if (!ev.scores){ return {state: "ko", ko: ev.ko}; }
+  const hg = ev.hg, ag = ev.ag, j = judge(l.pick, H, A, hg, ag);
+  const score = `${hg}-${ag}`;
+  if (!j) return {state: ev.done ? "ft" : "live", score};
+  if (ev.done) return {state: j.ok ? "won" : "lost", score, final: true};
+  if (j.dead) return {state: "lost", score, early: true};
+  if (j.locked) return {state: "won", score, early: true};
+  return {state: j.ok ? "up" : "down", score};
+}
+
+// Pill shown in place of "pending" on the current bet
+function livePill(l){
+  if (l.result !== "pending" || !Object.keys(LIVE).length) return "";
+  const s = liveFor(l);
+  if (!s) return "";
+  if (s.state === "ko") return `<span class="lp lp-ko">KO ${esc(s.ko)}</span>`;
+  let word = {up: "Winning", down: "Losing", won: "Landed", lost: "Gone", live: "Live", ft: "FT"}[s.state];
+  const ov = s.state === "down" && String(l.pick).toLowerCase().match(/over\s*(\d+(?:\.\d+)?)|(\d+)\+\s*goals/);
+  if (ov){ const line = ov[1] ? +ov[1] : +ov[2] - .5, [g1, g2] = s.score.split("-").map(Number), need = Math.floor(line) + 1 - (g1 + g2);
+    if (need > 0 && !/win/.test(String(l.pick).toLowerCase())) word = `Needs ${need} more`; }
+  return `<span class="lp lp-${s.state}">${s.final || s.state === "ft" ? "" : '<i class="lp-dot"></i>'}${esc(s.score)} · ${word}</span>`;
+}
+
+function applyScores(events, when){
+  LIVE = {};
+  events.forEach(e => {
+    const H = short(e.home_team), A = short(e.away_team);
+    const sc = e.scores ? Object.fromEntries(e.scores.map(s => [s.name, parseInt(s.score, 10) || 0])) : null;
+    const d = new Date(e.commence_time);
+    LIVE[lkey(H, A)] = {scores: !!sc, hg: sc ? sc[e.home_team] || 0 : 0, ag: sc ? sc[e.away_team] || 0 : 0, done: !!e.completed,
+      ko: d.toLocaleDateString("en-GB", {weekday: "short"}) + " " + d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"})};
+  });
+  // settle finished picks automatically (only ones still pending, so your own edits are never overwritten)
+  let changed = false;
+  data.weeks.forEach(w => w.legs.forEach(l => {
+    if (l.result !== "pending") return;
+    const s = liveFor(l);
+    if (s && s.final){ l.result = s.state; l.score = s.score; changed = true; }
+  }));
+  if (changed) save();
+  render();
+  const st = $("liveStatus");
+  if (st) st.textContent = `Scores updated ${new Date(when).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"})}`;
+  scheduleLive();
+}
+
+const currentLegs = () => data.weeks.flatMap(w => w.legs.filter(l => l.result === "pending"));
+function anyInPlay(){ return currentLegs().some(l => { const s = liveFor(l); return s && s.state !== "ko"; }); }
+function anyStartedNotLoaded(){ // a game that should have kicked off but we have no score for yet
+  return currentLegs().some(l => { const s = liveFor(l); return !s || s.state === "ko"; });
+}
+
+async function loadScores(lookBack){
+  const key = lget(ODDS_KEY);
+  const st = $("liveStatus");
+  if (!key){ if (st) st.textContent = "Add your Odds API key (Live odds, at the top) to see live results here."; return; }
+  if (!currentLegs().length || liveBusy) return;
+  liveBusy = true;
+  try {
+    const url = `https://api.the-odds-api.com/v4/sports/soccer_epl/scores/?apiKey=${encodeURIComponent(key)}${lookBack ? "&daysFrom=3" : ""}`;
+    const r = await fetch(url);
+    if (!r.ok){ if (st) st.textContent = r.status === 401 ? "Your API key wasn't accepted for live scores." : `Couldn't load live scores (error ${r.status}).`; return; }
+    const events = await r.json();
+    // without daysFrom, finished games drop out, so if a game we were following vanished, look back once
+    const had = Object.keys(LIVE).filter(k => LIVE[k].scores && !LIVE[k].done);
+    const now = new Set(events.map(e => lkey(short(e.home_team), short(e.away_team))));
+    lset(SCORES_CACHE, JSON.stringify({when: Date.now(), events}));
+    applyScores(events, Date.now());
+    if (!lookBack && had.some(k => !now.has(k))){ liveBusy = false; return loadScores(true); }
+  } catch(e){ if (st) st.textContent = "Couldn't reach the live scores service."; }
+  finally { liveBusy = false; }
+}
+function scheduleLive(){
+  clearTimeout(liveTimer);
+  if (!currentLegs().length || document.hidden) return;
+  // every 2 minutes while a pick is in play; otherwise check again around the next kick-off
+  if (anyInPlay()) liveTimer = setTimeout(() => loadScores(false), 120e3);
+  else if (anyStartedNotLoaded()) liveTimer = setTimeout(() => loadScores(false), 10 * 60e3);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadScores(false); else clearTimeout(liveTimer); });
+(function initLive(){
+  const c = JSON.parse(lget(SCORES_CACHE) || "null");
+  if (c && Date.now() - c.when < 100e3) applyScores(c.events, c.when);
+  else loadScores(true);
+})();
 
 // ---- Profit & loss pop-up ----
 const plModal = document.getElementById("plModal");
